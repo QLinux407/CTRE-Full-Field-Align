@@ -9,9 +9,11 @@ import com.ctre.phoenix6.Utils;
 
 import edu.wpi.first.math.VecBuilder;
 import edu.wpi.first.math.geometry.Pose2d;
+import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.networktables.NetworkTableInstance;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.TimedRobot;
+import edu.wpi.first.wpilibj.DriverStation.Alliance;
 import edu.wpi.first.wpilibj.smartdashboard.Field2d;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
@@ -28,6 +30,9 @@ public class Robot extends TimedRobot {
     private final Field2d m_fieldAllianceSide = new Field2d();
     private final Field2d m_fieldTrue = new Field2d();
     private final ToBlue m_toBlue = new ToBlue();
+    private  Pose2d redPose = new Pose2d();
+    private Pose2d bluePose = new Pose2d();
+    private double timestamp = 0;
 
     /* log and replay timestamp and joystick data */
     private final HootAutoReplay m_timeAndJoystickReplay = new HootAutoReplay()
@@ -47,24 +52,77 @@ public class Robot extends TimedRobot {
         if(!DriverStation.isDisabled()){
             LimelightHelpers.SetIMUMode(Constants.LimelightConstants.llName, 3);
         }
+        LimelightHelpers.PoseEstimate blueLL1 = LimelightHelpers.getBotPoseEstimate_wpiBlue_MegaTag2(Constants.LimelightConstants.llName);
+        LimelightHelpers.PoseEstimate redLL1  = LimelightHelpers.getBotPoseEstimate_wpiRed_MegaTag2(Constants.LimelightConstants.llName);
+        LimelightHelpers.PoseEstimate blueLL2 = LimelightHelpers.getBotPoseEstimate_wpiBlue_MegaTag2(Constants.LimelightConstants.llName2);
+        LimelightHelpers.PoseEstimate redLL2  = LimelightHelpers.getBotPoseEstimate_wpiRed_MegaTag2(Constants.LimelightConstants.llName2);
+
+        
+        if(blueLL1.tagCount>0&&blueLL2.tagCount>0){
+            bluePose = new Pose2d(
+            (blueLL1.pose.getX() + blueLL2.pose.getX()) / 2.0,
+            (blueLL1.pose.getY() + blueLL2.pose.getY()) / 2.0,
+            blueLL1.pose.getRotation().interpolate(blueLL2.pose.getRotation(), 0.5)
+            );
+
+        
+            redPose = new Pose2d(
+                (redLL1.pose.getX() + redLL2.pose.getX()) / 2.0,
+                (redLL1.pose.getY() + redLL2.pose.getY()) / 2.0,
+                redLL1.pose.getRotation().interpolate(redLL2.pose.getRotation(), 0.5)
+                );
+        }else{
+            if(LimelightHelpers.getTV(Constants.LimelightConstants.llName)){
+                bluePose = new Pose2d(blueLL1.pose.getX(),blueLL1.pose.getY(),blueLL1.pose.getRotation());
+                redPose = new Pose2d(redLL1.pose.getX(),redLL1.pose.getY(),redLL1.pose.getRotation());
+            }
+            if(LimelightHelpers.getTV(Constants.LimelightConstants.llName2)){
+                bluePose = new Pose2d(blueLL2.pose.getX(),blueLL2.pose.getY(),blueLL2.pose.getRotation());
+                redPose = new Pose2d(redLL2.pose.getX(),redLL2.pose.getY(),redLL2.pose.getRotation());
+            }
+            
+        }
         
         
         
-        LimelightHelpers.PoseEstimate bluePose = LimelightHelpers.getBotPoseEstimate_wpiBlue_MegaTag2(Constants.LimelightConstants.llName);
-        LimelightHelpers.PoseEstimate redPose  = LimelightHelpers.getBotPoseEstimate_wpiRed_MegaTag2(Constants.LimelightConstants.llName);
+        
+        
+        
+        
         var alliance = DriverStation.getAlliance();
         if(alliance.isPresent()){
-            if (bluePose != null && redPose != null && bluePose.tagCount > 0) {
-                var visionPose = (alliance.get() == DriverStation.Alliance.Red) ? redPose : bluePose;
-                m_robotContainer.drivetrain.addVisionMeasurement(
-                    visionPose.pose,
-                    visionPose.timestampSeconds,
-                    VecBuilder.fill(0.7, 0.7, 9999999)
-                );
+            
+                if((redLL1!=null)&&alliance.get() == DriverStation.Alliance.Red&&redLL2!=null){
+                    timestamp=(redLL1.timestampSeconds+redLL2.timestampSeconds)/2;
+                }
+                if(((redLL1!=null)&&redLL2!=null)||redLL1!=null){
+                    timestamp=redLL1.timestampSeconds;
+                }
+                if(((redLL1!=null)&&redLL2!=null)||redLL2!=null){
+                    timestamp=redLL2.timestampSeconds;
+                }
+                
+                if(alliance.get() == DriverStation.Alliance.Red){
+                    
+                    m_robotContainer.drivetrain.addVisionMeasurement(
+                    redPose,
+                    timestamp,
+                    VecBuilder.fill(0.7, 0.7, 9999999));
+                }
+                if(alliance.get() == DriverStation.Alliance.Blue){
+                    m_robotContainer.drivetrain.addVisionMeasurement(
+                    bluePose,
+                    timestamp,
+                    VecBuilder.fill(0.7, 0.7, 9999999));
+                }
             }
-        }
-        Pose2d alliancePose = m_robotContainer.drivetrain.getState().Pose;
-        m_fieldAllianceSide.setRobotPose(alliancePose);
+
+            
+            
+            
+        
+        
+        m_fieldAllianceSide.setRobotPose(m_robotContainer.drivetrain.getState().Pose);
         
         if(alliance.isPresent()){
             if (!(alliance.get() == DriverStation.Alliance.Red)) {
@@ -74,10 +132,10 @@ public class Robot extends TimedRobot {
             }
         }
         
-        SmartDashboard.putNumber("Alliance Pose X (m)", alliancePose.getX());
-        SmartDashboard.putNumber("Alliance Pose Y (m)", alliancePose.getY());
-        SmartDashboard.putNumber("Alliance Pose Orientation (deg)", alliancePose.getRotation().getDegrees());
-        
+        SmartDashboard.putNumber("Alliance Pose X (m)", m_robotContainer.drivetrain.getState().Pose.getX());
+        SmartDashboard.putNumber("Alliance Pose Y (m)", m_robotContainer.drivetrain.getState().Pose.getY());
+        SmartDashboard.putNumber("Alliance Pose Orientation (deg)", m_robotContainer.drivetrain.getState().Pose.getRotation().getDegrees());
+
         m_timeAndJoystickReplay.update();
         CommandScheduler.getInstance().run();
     }

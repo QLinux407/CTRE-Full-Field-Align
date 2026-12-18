@@ -11,6 +11,7 @@ public final class Constants {
   }
   public static class LimelightConstants {
     public static final String llName = "limelight";
+    public static final String llName2 = "Limelight";
   }
   public static class AutoAlignConstants {
     public static final double kPX = 0.1;
