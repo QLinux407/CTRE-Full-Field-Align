@@ -10,10 +10,13 @@ import com.pathplanner.lib.path.PathConstraints;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.wpilibj2.command.Command;
+import edu.wpi.first.wpilibj2.command.RunCommand;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
+import edu.wpi.first.wpilibj2.command.button.JoystickButton;
 import edu.wpi.first.wpilibj2.command.button.RobotModeTriggers;
 
 import frc.robot.generated.TunerConstants;
+import frc.robot.subsystems.AutoAlign;
 import frc.robot.subsystems.CommandSwerveDrivetrain;
 import frc.robot.Constants;
 
@@ -31,6 +34,7 @@ public class RobotContainer {
     private final Telemetry logger = new Telemetry(MaxSpeed);
     private final CommandXboxController joystick = new CommandXboxController(Constants.OperatorConstants.kDriverControllerPort);
     public final CommandSwerveDrivetrain drivetrain = TunerConstants.createDrivetrain();
+    private final AutoAlign align = new AutoAlign();
 
     public RobotContainer() {
         configureBindings();
@@ -51,15 +55,11 @@ public class RobotContainer {
             drivetrain.applyRequest(() -> idle).ignoringDisable(true)
         );
 
-        // Binding 1: Reset odometry to (0, 0) facing downfield (0 degrees in Blue-origin coordinates)
-        joystick.y().onTrue(
-            drivetrain.runOnce(() -> drivetrain.resetPose(new Pose2d(0.0, 0.0, Rotation2d.fromDegrees(0))))
-        );
-
-        // Binding 2: Hold 'A' to move to (3.0, 3.0) facing left (+90 degrees)
-        joystick.a().whileTrue(
-            pathfindToTarget(new Pose2d(3.0, 3.0, Rotation2d.fromDegrees(90)))
-        );
+        
+        new JoystickButton(joystick.getHID(), Constants.OperatorConstants.AutoAlign)
+    	.whileTrue(
+			new RunCommand(() -> align.Align(drivetrain, drive))
+		);
 
         drivetrain.registerTelemetry(logger::telemeterize);
     }

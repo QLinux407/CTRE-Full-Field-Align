@@ -8,18 +8,26 @@ import com.ctre.phoenix6.HootAutoReplay;
 import com.ctre.phoenix6.Utils;
 
 import edu.wpi.first.math.VecBuilder;
+import edu.wpi.first.math.geometry.Pose2d;
+import edu.wpi.first.networktables.NetworkTableInstance;
+import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.TimedRobot;
 import edu.wpi.first.wpilibj.smartdashboard.Field2d;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import frc.robot.util.LimelightHelpers;
+import frc.robot.util.ToBlue;
+
 
 public class Robot extends TimedRobot {
     private Command m_autonomousCommand;
+    private boolean m_hasSeeded = false;
 
     private final RobotContainer m_robotContainer;
-    private final Field2d m_field = new Field2d();
+    private final Field2d m_fieldAllianceSide = new Field2d();
+    private final Field2d m_fieldTrue = new Field2d();
+    private final ToBlue m_toBlue = new ToBlue();
 
     /* log and replay timestamp and joystick data */
     private final HootAutoReplay m_timeAndJoystickReplay = new HootAutoReplay()
@@ -30,52 +38,84 @@ public class Robot extends TimedRobot {
 
     public Robot() {
         m_robotContainer = new RobotContainer();
-        SmartDashboard.putData("Field", m_field);
+        SmartDashboard.putData("Field", m_fieldAllianceSide);
+        SmartDashboard.putData("Field True", m_fieldTrue);
     }
 
     @Override
     public void robotPeriodic() {
-        m_timeAndJoystickReplay.update();
-        CommandScheduler.getInstance().run();
-        m_field.setRobotPose(m_robotContainer.drivetrain.getState().Pose);
-
-        if (kUseLimelight) {
-            var llMeasurement = LimelightHelpers.getBotPoseEstimate_wpiBlue("limelight");
-            if (llMeasurement != null && llMeasurement.tagCount > 0) {
-               
-                boolean rejectUpdate = llMeasurement.tagCount == 1
-                    && llMeasurement.rawFiducials.length == 1
-                    && llMeasurement.rawFiducials[0].ambiguity > 0.7;
-
-                if (!rejectUpdate) {
-                    m_robotContainer.drivetrain.setVisionMeasurementStdDevs(
-                        VecBuilder.fill(0.5, 0.5, 9999999)
-                    );
-                    m_robotContainer.drivetrain.addVisionMeasurement(
-                        llMeasurement.pose,
-                        Utils.fpgaToCurrentTime(llMeasurement.timestampSeconds)
-                    );
-                }
+        if(!DriverStation.isDisabled()){
+            LimelightHelpers.SetIMUMode(Constants.LimelightConstants.llName, 3);
+        }
+        
+        
+        
+        LimelightHelpers.PoseEstimate bluePose = LimelightHelpers.getBotPoseEstimate_wpiBlue_MegaTag2(Constants.LimelightConstants.llName);
+        LimelightHelpers.PoseEstimate redPose  = LimelightHelpers.getBotPoseEstimate_wpiRed_MegaTag2(Constants.LimelightConstants.llName);
+        var alliance = DriverStation.getAlliance();
+        if(alliance.isPresent()){
+            if (bluePose != null && redPose != null && bluePose.tagCount > 0) {
+                var visionPose = (alliance.get() == DriverStation.Alliance.Red) ? redPose : bluePose;
+                m_robotContainer.drivetrain.addVisionMeasurement(
+                    visionPose.pose,
+                    visionPose.timestampSeconds,
+                    VecBuilder.fill(0.7, 0.7, 9999999)
+                );
             }
         }
+        Pose2d alliancePose = m_robotContainer.drivetrain.getState().Pose;
+        m_fieldAllianceSide.setRobotPose(alliancePose);
+        
+        if(alliance.isPresent()){
+            if (!(alliance.get() == DriverStation.Alliance.Red)) {
+                m_fieldTrue.setRobotPose(m_robotContainer.drivetrain.getState().Pose);
+            } else {
+                m_fieldTrue.setRobotPose(m_toBlue.convert(m_robotContainer.drivetrain.getState().Pose));
+            }
+        }
+        
+        SmartDashboard.putNumber("Alliance Pose X (m)", alliancePose.getX());
+        SmartDashboard.putNumber("Alliance Pose Y (m)", alliancePose.getY());
+        SmartDashboard.putNumber("Alliance Pose Orientation (deg)", alliancePose.getRotation().getDegrees());
+        
+        m_timeAndJoystickReplay.update();
+        CommandScheduler.getInstance().run();
     }
 
     @Override
     public void disabledInit() {}
 
     @Override
-    public void disabledPeriodic() {}
+    public void disabledPeriodic() {
+        if(!m_hasSeeded){
+        LimelightHelpers.SetRobotOrientation(Constants.LimelightConstants.llName, 0.0, 0, 0, 0, 0, 0);
+        
+        LimelightHelpers.SetIMUMode(Constants.LimelightConstants.llName, 1); 
+        }
+    }
 
     @Override
-    public void disabledExit() {}
+    public void disabledExit() {
+        m_hasSeeded = true;
+    }
 
     @Override
     public void autonomousInit() {
+        
         m_autonomousCommand = m_robotContainer.getAutonomousCommand();
+        var alliance = DriverStation.getAlliance();
+        if(alliance.isPresent() && alliance.get() == DriverStation.Alliance.Red){
+            m_robotContainer.drivetrain.GyroReset(false);
+        }
+        else{
+            m_robotContainer.drivetrain.GyroReset(true);
+        }
+        
 
         if (m_autonomousCommand != null) {
             CommandScheduler.getInstance().schedule(m_autonomousCommand);
         }
+        
     }
 
     @Override
@@ -92,7 +132,9 @@ public class Robot extends TimedRobot {
     }
 
     @Override
-    public void teleopPeriodic() {}
+    public void teleopPeriodic() {
+        
+    }
 
     @Override
     public void teleopExit() {}
