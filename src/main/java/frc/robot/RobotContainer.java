@@ -18,7 +18,7 @@ import edu.wpi.first.wpilibj2.command.button.RobotModeTriggers;
 import frc.robot.generated.TunerConstants;
 import frc.robot.subsystems.AutoAlign;
 import frc.robot.subsystems.CommandSwerveDrivetrain;
-import frc.robot.Constants;
+
 
 public class RobotContainer {
     private double MaxSpeed = TunerConstants.kSpeedAt12Volts.in(MetersPerSecond);
@@ -32,7 +32,7 @@ public class RobotContainer {
     private final SwerveRequest.Idle idle = new SwerveRequest.Idle();
 
     private final Telemetry logger = new Telemetry(MaxSpeed);
-    private final CommandXboxController joystick = new CommandXboxController(Constants.OperatorConstants.kDriverControllerPort);
+    private final CommandXboxController m_driverController = new CommandXboxController(Constants.OperatorConstants.kDriverControllerPort);
     public final CommandSwerveDrivetrain drivetrain = TunerConstants.createDrivetrain();
     private final AutoAlign align = new AutoAlign();
 
@@ -44,19 +44,19 @@ public class RobotContainer {
         // Default teleop drive
         drivetrain.setDefaultCommand(
             drivetrain.applyRequest(() ->
-                drive.withVelocityX(-joystick.getLeftY() * MaxSpeed)
-                    .withVelocityY(-joystick.getLeftX() * MaxSpeed)
-                    .withRotationalRate(-joystick.getRightX() * MaxAngularRate)
+                drive.withVelocityX(-m_driverController.getLeftY() * MaxSpeed)
+                    .withVelocityY(-m_driverController.getLeftX() * MaxSpeed)
+                    .withRotationalRate(-m_driverController.getRightX() * MaxAngularRate)
             )
         );
 
-        // 2. Restored CTRE safety binding: put motors in Idle when disabled
+        
         RobotModeTriggers.disabled().whileTrue(
             drivetrain.applyRequest(() -> idle).ignoringDisable(true)
         );
 
         
-        new JoystickButton(joystick.getHID(), Constants.OperatorConstants.AutoAlign)
+        new JoystickButton(m_driverController.getHID(), Constants.OperatorConstants.AutoAlign)//auto Aligns
     	.whileTrue(
 			new RunCommand(() -> align.Align(drivetrain, drive))
 		);
