@@ -4,12 +4,9 @@ import static edu.wpi.first.units.Units.*;
 
 import com.ctre.phoenix6.swerve.SwerveModule.DriveRequestType;
 import com.ctre.phoenix6.swerve.SwerveRequest;
-import com.pathplanner.lib.auto.AutoBuilder;
-import com.pathplanner.lib.path.PathConstraints;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.wpilibj2.command.Command;
+import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.RunCommand;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.button.JoystickButton;
@@ -50,39 +47,19 @@ public class RobotContainer {
             )
         );
 
-        
         RobotModeTriggers.disabled().whileTrue(
             drivetrain.applyRequest(() -> idle).ignoringDisable(true)
         );
 
-        
-        new JoystickButton(m_driverController.getHID(), Constants.OperatorConstants.AutoAlign)//auto Aligns
-    	.whileTrue(
-			new RunCommand(() -> align.Align(drivetrain, drive))
-		);
+        new JoystickButton(m_driverController.getHID(), Constants.OperatorConstants.AutoAlign) // auto Aligns
+            .whileTrue(
+                new RunCommand(() -> align.Align(drivetrain, drive))
+            );
 
         drivetrain.registerTelemetry(logger::telemeterize);
     }
 
-    /**
-     * Generates an on-the-fly path from the robot's current pose to targetPose,
-     * routing around obstacles defined in PathPlanner's navgrid.json.
-     */
-    public Command pathfindToTarget(Pose2d targetPose) {
-        // Conservative constraints for initial testing (increase once verified)
-        PathConstraints constraints = new PathConstraints(
-            2.0, 2.0, // Max velocity (m/s), Max accel (m/s^2) - lowered from 3.0 for safe first test
-            Math.PI, 2 * Math.PI      // Max angular vel (rad/s), Max angular accel (rad/s^2)
-        );
-
-        return AutoBuilder.pathfindToPose(
-            targetPose,
-            constraints,
-            0.0 // Goal end velocity (m/s)
-        );
-    }
-
     public Command getAutonomousCommand() {
-        return pathfindToTarget(new Pose2d(3.0, 3.0, Rotation2d.fromDegrees(90)));
+        return Commands.none();
     }
 }
