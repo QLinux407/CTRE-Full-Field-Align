@@ -59,9 +59,18 @@ public class Robot extends TimedRobot {
         LimelightHelpers.PoseEstimate redLL1  = LimelightHelpers.getBotPoseEstimate_wpiRed_MegaTag2(Constants.LimelightConstants.llName);
         LimelightHelpers.PoseEstimate blueLL2 = LimelightHelpers.getBotPoseEstimate_wpiBlue_MegaTag2(Constants.LimelightConstants.llName2);
         LimelightHelpers.PoseEstimate redLL2  = LimelightHelpers.getBotPoseEstimate_wpiRed_MegaTag2(Constants.LimelightConstants.llName2);
-
+        //makes null if no tags are being seen and checks if null before trying to grab info
+        if (blueLL1 != null && blueLL1.tagCount == 0) {
+            blueLL1 = null;
+            redLL1 = null;
+        }
+        if (blueLL2 != null && blueLL2.tagCount == 0) {
+            blueLL2 = null;
+            redLL2 = null;
+        }
+        
         //checks for if both LLs are seeing tags and therefore have valid field centric data
-        if(blueLL1.tagCount>0&&blueLL2.tagCount>0){
+        if(blueLL1!=null&&blueLL2!=null){
             //averages the blue positons together
             bluePose = new Pose2d(
                 (blueLL1.pose.getX() + blueLL2.pose.getX()) / 2.0,
@@ -75,39 +84,33 @@ public class Robot extends TimedRobot {
                 (redLL1.pose.getY() + redLL2.pose.getY()) / 2.0,
                 redLL1.pose.getRotation().interpolate(redLL2.pose.getRotation(), 0.5)
             );
-        }
-        //if only one tag is seen it pulls that tag alone
-        else if(blueLL1.tagCount>0||blueLL2.tagCount>0){
-            if(LimelightHelpers.getTV(Constants.LimelightConstants.llName)){
+        }else if(blueLL1!=null||blueLL2!=null){//if only one tag is seen it pulls that tag alone
+            if(redLL1!=null){
                 //sets poses if the first LL4 is seeing tag
                 bluePose = new Pose2d(blueLL1.pose.getX(),blueLL1.pose.getY(),blueLL1.pose.getRotation());
                 redPose = new Pose2d(redLL1.pose.getX(),redLL1.pose.getY(),redLL1.pose.getRotation());
             }
-            if(LimelightHelpers.getTV(Constants.LimelightConstants.llName2)){
+            if(redLL2!=null){
                 //sets poses if the second LL4 is seeing tag
                 bluePose = new Pose2d(blueLL2.pose.getX(),blueLL2.pose.getY(),blueLL2.pose.getRotation());
                 redPose = new Pose2d(redLL2.pose.getX(),redLL2.pose.getY(),redLL2.pose.getRotation());
             }
             
-        }else{
-            //backup nulls both to stop any further code form progressing
-            bluePose=null;
-            redPose=null;
         }
         //alliance varibale for pose resetting
         var alliance = DriverStation.getAlliance();
         //checks if is connected to DS and an alliance can be pulled stops crashing of robot code
         if(alliance.isPresent()){
             //updates timestamp for ctre swerve vison updates
-            if((redLL1!=null)&&alliance.get() == DriverStation.Alliance.Red&&redLL2!=null){
+            if((redLL1!=null)&&redLL2!=null){
                 //if both are seeing tag then timestamp gets averaged between the two just in case they are different
                 timestamp=(redLL1.timestampSeconds+redLL2.timestampSeconds)/2;
-            }
-            if(((redLL1!=null)&&redLL2!=null)||redLL1!=null){
+            
+            }else if(((redLL1!=null)&&redLL2!=null)||redLL1!=null){
                 //if the first LL4 is seeing the tag then sets the timestamp to when the tag info was taken 
                 timestamp=redLL1.timestampSeconds;
-            }
-            if(((redLL1!=null)&&redLL2!=null)||redLL2!=null){
+            
+            }else if(((redLL1!=null)&&redLL2!=null)||redLL2!=null){
                 //if the second LL4 is seeing the tag then sets the timestamp to when the tag info was taken
                 timestamp=redLL2.timestampSeconds;
             }
@@ -119,13 +122,13 @@ public class Robot extends TimedRobot {
                     m_robotContainer.drivetrain.addVisionMeasurement(
                     redPose,//red origin postion
                     timestamp,//moment data was captured so odometry can recalcualte from that time
-                    VecBuilder.fill(0.7, 0.7, 9999999));//someone please tell me what this line does
+                    VecBuilder.fill(0.7, 0.7, 9999999));//0.7 means 70% weight and that high 999-> means rotation does not get reset
                 }
                 if(alliance.get() == DriverStation.Alliance.Blue){
                     m_robotContainer.drivetrain.addVisionMeasurement(
                     bluePose,//blue origin postion
                     timestamp,//moment data was captured so odometry can recalcualte from that time
-                    VecBuilder.fill(0.7, 0.7, 9999999));//someone please tell me what this line does 
+                    VecBuilder.fill(0.7, 0.7, 9999999));//0.7 means 70% weight and that high 999-> means rotation does not get reset
                 }
             }
         }
