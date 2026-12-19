@@ -45,96 +45,108 @@ public class Robot extends TimedRobot {
         m_robotContainer = new RobotContainer();
         SmartDashboard.putData("Field", m_fieldAllianceSide);
         SmartDashboard.putData("Field True", m_fieldTrue);
+        SmartDashboard.putNumber("Selection", 0);
     }
 
     @Override
     public void robotPeriodic() {
+        //Sets the LL4 to use internal imu with corrections form megatag1
         if(!DriverStation.isDisabled()){
             LimelightHelpers.SetIMUMode(Constants.LimelightConstants.llName, 3);
         }
+        //gets field centric postion form the blue and red orginins as well as from both LL4
         LimelightHelpers.PoseEstimate blueLL1 = LimelightHelpers.getBotPoseEstimate_wpiBlue_MegaTag2(Constants.LimelightConstants.llName);
         LimelightHelpers.PoseEstimate redLL1  = LimelightHelpers.getBotPoseEstimate_wpiRed_MegaTag2(Constants.LimelightConstants.llName);
         LimelightHelpers.PoseEstimate blueLL2 = LimelightHelpers.getBotPoseEstimate_wpiBlue_MegaTag2(Constants.LimelightConstants.llName2);
         LimelightHelpers.PoseEstimate redLL2  = LimelightHelpers.getBotPoseEstimate_wpiRed_MegaTag2(Constants.LimelightConstants.llName2);
 
-        
+        //checks for if both LLs are seeing tags and therefore have valid field centric data
         if(blueLL1.tagCount>0&&blueLL2.tagCount>0){
+            //averages the blue positons together
             bluePose = new Pose2d(
-            (blueLL1.pose.getX() + blueLL2.pose.getX()) / 2.0,
-            (blueLL1.pose.getY() + blueLL2.pose.getY()) / 2.0,
-            blueLL1.pose.getRotation().interpolate(blueLL2.pose.getRotation(), 0.5)
+                (blueLL1.pose.getX() + blueLL2.pose.getX()) / 2.0,
+                (blueLL1.pose.getY() + blueLL2.pose.getY()) / 2.0,
+                blueLL1.pose.getRotation().interpolate(blueLL2.pose.getRotation(), 0.5)
             );
 
-        
+            //averages the red positons together
             redPose = new Pose2d(
                 (redLL1.pose.getX() + redLL2.pose.getX()) / 2.0,
                 (redLL1.pose.getY() + redLL2.pose.getY()) / 2.0,
                 redLL1.pose.getRotation().interpolate(redLL2.pose.getRotation(), 0.5)
-                );
-        }else{
+            );
+        }
+        //if only one tag is seen it pulls that tag alone
+        else if(blueLL1.tagCount>0||blueLL2.tagCount>0){
             if(LimelightHelpers.getTV(Constants.LimelightConstants.llName)){
+                //sets poses if the first LL4 is seeing tag
                 bluePose = new Pose2d(blueLL1.pose.getX(),blueLL1.pose.getY(),blueLL1.pose.getRotation());
                 redPose = new Pose2d(redLL1.pose.getX(),redLL1.pose.getY(),redLL1.pose.getRotation());
             }
             if(LimelightHelpers.getTV(Constants.LimelightConstants.llName2)){
+                //sets poses if the second LL4 is seeing tag
                 bluePose = new Pose2d(blueLL2.pose.getX(),blueLL2.pose.getY(),blueLL2.pose.getRotation());
                 redPose = new Pose2d(redLL2.pose.getX(),redLL2.pose.getY(),redLL2.pose.getRotation());
             }
             
+        }else{
+            //backup nulls both to stop any further code form progressing
+            bluePose=null;
+            redPose=null;
         }
-        
-        
-        
-        
-        
-        
-        
+        //alliance varibale for pose resetting
         var alliance = DriverStation.getAlliance();
+        //checks if is connected to DS and an alliance can be pulled stops crashing of robot code
         if(alliance.isPresent()){
-            
-                if((redLL1!=null)&&alliance.get() == DriverStation.Alliance.Red&&redLL2!=null){
-                    timestamp=(redLL1.timestampSeconds+redLL2.timestampSeconds)/2;
-                }
-                if(((redLL1!=null)&&redLL2!=null)||redLL1!=null){
-                    timestamp=redLL1.timestampSeconds;
-                }
-                if(((redLL1!=null)&&redLL2!=null)||redLL2!=null){
-                    timestamp=redLL2.timestampSeconds;
-                }
-                
+            //updates timestamp for ctre swerve vison updates
+            if((redLL1!=null)&&alliance.get() == DriverStation.Alliance.Red&&redLL2!=null){
+                //if both are seeing tag then timestamp gets averaged between the two just in case they are different
+                timestamp=(redLL1.timestampSeconds+redLL2.timestampSeconds)/2;
+            }
+            if(((redLL1!=null)&&redLL2!=null)||redLL1!=null){
+                //if the first LL4 is seeing the tag then sets the timestamp to when the tag info was taken 
+                timestamp=redLL1.timestampSeconds;
+            }
+            if(((redLL1!=null)&&redLL2!=null)||redLL2!=null){
+                //if the second LL4 is seeing the tag then sets the timestamp to when the tag info was taken
+                timestamp=redLL2.timestampSeconds;
+            }
+            //checks to make sure acutal info was read from LL4s
+            if(redLL1!=null||blueLL2!=null){
+                //if you are on Red Alliance
                 if(alliance.get() == DriverStation.Alliance.Red){
-                    
+                    //this is cool ctre tracks odometry so you can undo the wrong orometry with new update
                     m_robotContainer.drivetrain.addVisionMeasurement(
-                    redPose,
-                    timestamp,
-                    VecBuilder.fill(0.7, 0.7, 9999999));
+                    redPose,//red origin postion
+                    timestamp,//moment data was captured so odometry can recalcualte from that time
+                    VecBuilder.fill(0.7, 0.7, 9999999));//someone please tell me what this line does
                 }
                 if(alliance.get() == DriverStation.Alliance.Blue){
                     m_robotContainer.drivetrain.addVisionMeasurement(
-                    bluePose,
-                    timestamp,
-                    VecBuilder.fill(0.7, 0.7, 9999999));
+                    bluePose,//blue origin postion
+                    timestamp,//moment data was captured so odometry can recalcualte from that time
+                    VecBuilder.fill(0.7, 0.7, 9999999));//someone please tell me what this line does 
                 }
             }
-
-            
-            
-            
-        
-        
+        }
+/* 
+        sets Alliance centric field to the odometry positon will always show up on blue side because
+        of elastic settings but will be red origin if on red */
         m_fieldAllianceSide.setRobotPose(m_robotContainer.drivetrain.getState().Pose);
-        
+        //this is true field will show on red alliance side if starting on red 
         if(alliance.isPresent()){
             if (!(alliance.get() == DriverStation.Alliance.Red)) {
+                //checks alliance color if blue sends straight to dashbaord
                 m_fieldTrue.setRobotPose(m_robotContainer.drivetrain.getState().Pose);
             } else {
+                //if on red alliance then uses function to blue check util folder to get blue centric odometry cordiantes
                 m_fieldTrue.setRobotPose(m_toBlue.convert(m_robotContainer.drivetrain.getState().Pose));
             }
         }
-        
-        SmartDashboard.putNumber("Alliance Pose X (m)", m_robotContainer.drivetrain.getState().Pose.getX());
-        SmartDashboard.putNumber("Alliance Pose Y (m)", m_robotContainer.drivetrain.getState().Pose.getY());
-        SmartDashboard.putNumber("Alliance Pose Orientation (deg)", m_robotContainer.drivetrain.getState().Pose.getRotation().getDegrees());
+        //puts alliance postion to the smart Dashboard to be accessed from everywhere
+        SmartDashboard.putNumber("X", m_robotContainer.drivetrain.getState().Pose.getX());
+        SmartDashboard.putNumber("Y", m_robotContainer.drivetrain.getState().Pose.getY());
+        SmartDashboard.putNumber("Heading", m_robotContainer.drivetrain.getState().Pose.getRotation().getDegrees());
 
         m_timeAndJoystickReplay.update();
         CommandScheduler.getInstance().run();
